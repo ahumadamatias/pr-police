@@ -48,10 +48,17 @@ export async function clasificar(repo: Repo, opciones: Opciones): Promise<Result
   // 1. ¿Toca archivos críticos?
   let reglas = new Reglas([]);
   try {
-    const texto = opciones.reglas ?? repo.leer(repo.commit(opciones.base), ARCHIVO_REGLAS);
+    const base = repo.commit(opciones.base);
+    const texto = opciones.reglas ?? repo.leer(base, ARCHIVO_REGLAS);
     if (texto === null) throw new ErrorDeUso(`No hay ${ARCHIVO_REGLAS} en ${opciones.base}`);
     reglas = Reglas.leer(texto);
-    for (const ruta of reglas.sinUso(repo.archivos(diff.hasta))) avisos.push(`La regla "${ruta}" no coincide con ningún archivo.`);
+    // Con la base también, para que borrar el último archivo de una ruta no parezca un error de tipeo.
+    for (const ruta of reglas.sinUso([...repo.archivos(base), ...repo.archivos(diff.hasta)])) {
+      const texto = `La regla "${ruta}" no coincide con ningún archivo: puede no estar protegiendo nada`;
+      // Las reglas de prueba se corren sobre commits viejos: si subieran el nivel, eval taparía PRs que se escaparon.
+      if (opciones.reglas === undefined) motivos.push({ nivel: "MEDIO", origen: "reglas", texto });
+      else avisos.push(texto);
+    }
   } catch (error) {
     if (!(error instanceof ErrorDeUso)) throw error;
     motivos.push({ nivel: "MEDIO", origen: "reglas", texto: error.message });
@@ -72,7 +79,8 @@ export async function clasificar(repo: Repo, opciones: Opciones): Promise<Result
   }
 
   // Lo que la IA no va a poder ver lo mira una persona.
-  const secretos = tocadas.filter((ruta) => CON_SECRETOS.test(ruta) && !ENV_DE_EJEMPLO.test(ruta));
+  const esSecreto = (ruta: string) => CON_SECRETOS.test(ruta) && !ENV_DE_EJEMPLO.test(ruta);
+  const secretos = tocadas.filter(esSecreto);
   for (const ruta of secretos) {
     motivos.push({ nivel: "MEDIO", origen: "seguridad", texto: `${ruta} puede tener secretos: no se le mandó a la IA` });
   }
@@ -85,6 +93,11 @@ export async function clasificar(repo: Repo, opciones: Opciones): Promise<Result
   // 3. La IA revisa el cambio. Solo agrega motivos, así que nunca puede bajar el nivel.
   if (!opciones.ia) {
     motivos.push({ nivel: "MEDIO", origen: "ia", texto: "No se consultó a la IA" });
+    return terminar();
+  }
+  // Lo que había en un archivo con secretos puede estar ahora en cualquier otro: no alcanza con excluirlo.
+  if (diff.cambios.some((c) => (c.tipo === "borrado" || c.tipo === "movido") && rutasTocadas([c]).some(esSecreto))) {
+    motivos.push({ nivel: "MEDIO", origen: "seguridad", texto: "Se borró o movió un archivo con secretos: no se consultó a la IA" });
     return terminar();
   }
   const texto = textoDelDiff(repo, diff, secretos);

@@ -12,7 +12,7 @@ Responde una pregunta: **¿este PR se puede mergear sin que lo revise una person
 2. ¿Un archivo crítico usa de forma directa lo que cambió? → mínimo MEDIO.
 3. La IA contesta las preguntas de `prompt.md`. Solo puede subir el nivel.
 
-Ante cualquier duda (falla la IA, faltan las reglas, hay un binario, el diff es enorme) pide revisión.
+Ante cualquier duda (falla la IA, faltan las reglas o alguna no coincide con ningún archivo, hay un binario, el diff es enorme) pide revisión.
 
 ## Instalar
 
@@ -68,7 +68,7 @@ pr-police eval casos.yml --reglas risk-paths.yml --repo ../mi-proyecto
 
 ## Bitbucket Pipelines
 
-Solo comenta: no bloquea el merge. Necesita dos variables seguras: `OPENROUTER_API_KEY` y `PR_POLICE_BITBUCKET_TOKEN` (token de acceso del repo con permiso de escritura en PRs).
+Solo comenta: no bloquea el merge. El resultado vale para el commit que dice el comentario: si no es el último del PR, el pipeline no llegó a correr. Necesita dos variables seguras: `OPENROUTER_API_KEY` y `PR_POLICE_BITBUCKET_TOKEN` (token de acceso del repo con permiso de escritura en PRs).
 
 ```yaml
 pipelines:

@@ -53,6 +53,15 @@ describe("cuándo se puede mergear sin revisión", () => {
     expect(r.pedidos).toHaveLength(1);
   });
 
+  it.each([
+    ["sin cambios", "A=1\nB=2\nCLAVE=supersecreta\n"],
+    ["con el contenido cambiado", "otra=1\ncosa=2\ndistinta=3\nmas=4\nCLAVE: supersecreta\n"],
+  ])("no manda a la IA un secreto que cambió de archivo %s", async (_, nuevo) => {
+    const r = await correr({ ".env.production": "A=1\nB=2\nCLAVE=supersecreta\n" }, { ".env.production": null, "config/prod.txt": nuevo });
+    expect(JSON.stringify(r.pedidos)).not.toContain("supersecreta");
+    expect(r).toMatchObject({ nivel: "MEDIO", sinRevision: false });
+  });
+
   it("no se puede esconder un cambio marcándolo como binario", async () => {
     const r = await correr({ "a.php": "<?php\n" }, { "a.php": "<?php evil();\n", ".gitattributes": "*.php -diff\n" });
     expect(r.nivel).toBe("MEDIO");
@@ -65,9 +74,26 @@ describe("cuándo se puede mergear sin revisión", () => {
     expect(r.pedidos).toHaveLength(0);
   });
 
-  it("avisa si una regla no coincide con nada", async () => {
-    const r = await correr({ "a.txt": "a\n" }, { "a.txt": "b\n" });
-    expect(r.avisos).toHaveLength(2);
+  const TIPEO = "criticos:\n  - ruta: app/Pagos\n    motivo: mueve plata\n";
+
+  it("MEDIO si una regla no coincide con nada", async () => {
+    const r = await correr({ "risk-paths.yml": TIPEO, "app/Pagos/Pago.php": PAGO }, { "app/Pagos/Pago.php": PAGO + "// x\n" });
+    expect(r).toMatchObject({ nivel: "MEDIO", sinRevision: false });
+    expect(r.textos).toContain('"app/Pagos" no coincide');
+  });
+
+  it("con reglas de prueba solo avisa, para no tapar escapes en eval", async () => {
+    const { repo, borrar } = repoCon({ "a.txt": "a\n" }, { "a.txt": "b\n" });
+    limpiar.push(borrar);
+    const r = await clasificar(repo, { base: "main", head: "pr", reglas: TIPEO, ia: iaFalsa(respuestas()).ia });
+    expect(r.nivel).toBe("BAJO");
+    expect(r.avisos.join()).toContain('"app/Pagos" no coincide');
+  });
+
+  it("borrar el último archivo de una regla no parece un error de tipeo", async () => {
+    const r = await correr({}, { "app/Pagos/.gitkeep": null });
+    expect(r.nivel).toBe("ALTO");
+    expect(r.textos).not.toContain("no coincide");
   });
 });
 

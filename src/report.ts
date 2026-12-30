@@ -48,26 +48,48 @@ export async function leerPR(destino: Bitbucket): Promise<{ titulo: string; desc
 
 type Comentario = { id: number; deleted?: boolean; content?: { raw?: string } };
 
+/**
+ * Analiza el PR y deja el resultado en su comentario. Mientras tanto, y si algo falla,
+ * el comentario no puede seguir mostrando el resultado de un commit anterior.
+ */
+export async function analizarYComentar(
+  destino: Bitbucket,
+  head: string,
+  analizar: (pr: { titulo: string; descripcion: string }) => Promise<Resultado>,
+): Promise<Resultado> {
+  const pie = `${FIRMA} · commit ${head.slice(0, 8)}`;
+  await comentar(destino, `**⏳ Analizando el último commit**\n\n${pie}`, { soloSiExiste: true });
+  try {
+    const resultado = await analizar(await leerPR(destino));
+    await comentar(destino, comoMarkdown(resultado));
+    return resultado;
+  } catch (error) {
+    // El detalle queda en el log del pipeline. Si tampoco se puede comentar, importa el primer error.
+    await comentar(destino, `**⚠️ No se pudo analizar: necesita revisión**\n\n${pie}`).catch(() => {});
+    throw error;
+  }
+}
+
 /** Deja un solo comentario por PR: si ya hay uno, lo actualiza. */
-export async function comentar(destino: Bitbucket, resultado: Resultado): Promise<void> {
-  const cuerpo = { content: { raw: comoMarkdown(resultado) } };
+export async function comentar(destino: Bitbucket, raw: string, { soloSiExiste = false } = {}): Promise<void> {
+  const cuerpo = { content: { raw } };
   const comentarios = `${url(destino)}/comments`;
 
   let siguiente: string | undefined = `${comentarios}?pagelen=100`;
   while (siguiente) {
     const pagina = (await llamar(destino, siguiente)) as { values?: Comentario[]; next?: string };
-    const previo = pagina.values?.find((c) => !c.deleted && c.content?.raw?.includes(`\n${FIRMA} · riesgo `));
-    if (previo) {
+    for (const previo of pagina.values ?? []) {
+      if (previo.deleted || !previo.content?.raw?.includes(`\n${FIRMA} · `)) continue;
       try {
         await llamar(destino, `${comentarios}/${previo.id}`, "PUT", cuerpo);
         return;
       } catch {
-        break; // Era de otra persona que copió el texto: se publica uno nuevo.
+        // Puede ser de otra persona que copió el texto: se sigue buscando el propio.
       }
     }
     siguiente = pagina.next;
   }
-  await llamar(destino, comentarios, "POST", cuerpo);
+  if (!soloSiExiste) await llamar(destino, comentarios, "POST", cuerpo);
 }
 
 function url({ workspace, repo, pr }: Bitbucket): string {
