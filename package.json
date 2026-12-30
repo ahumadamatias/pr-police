@@ -1,0 +1,30 @@
+{
+  "name": "pr-police",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dice si un PR se puede mergear sin que lo revise una persona",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "bun build.ts",
+    "dev": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "picomatch": "^4.0.7",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/node": "^22.13.5",
+    "@types/picomatch": "^4.0.0",
+    "bun": "^1.5.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

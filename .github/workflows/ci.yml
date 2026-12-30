@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  ejecutables:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, destino: linux-x64 }
+          - { os: ubuntu-latest, destino: linux-x64-musl, alpine: true }
+          - { os: ubuntu-24.04-arm, destino: linux-arm64 }
+          - { os: ubuntu-24.04-arm, destino: linux-arm64-musl, alpine: true }
+          - { os: macos-latest, destino: darwin-arm64 }
+          - { os: macos-15-intel, destino: darwin-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -- ${{ matrix.destino }}
+      - if: ${{ !matrix.alpine }}
+        run: tests/ejecutable.sh dist/pr-police-${{ matrix.destino }}
+      - if: ${{ matrix.alpine }}
+        run: docker run --rm -v "$PWD:/w" -w /w alpine:3 sh -c 'apk add -q git libstdc++ libgcc && tests/ejecutable.sh dist/pr-police-${{ matrix.destino }}'
+      - run: gzip -9 dist/pr-police-${{ matrix.destino }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pr-police-${{ matrix.destino }}
+          path: dist/*.gz
+          if-no-files-found: error
+
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, ejecutables]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: El tag coincide con package.json
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version package.json)"
+      - uses: actions/download-artifact@v8
+        with: { path: dist, merge-multiple: true }
+      - run: cd dist && sha256sum *.gz > SHA256SUMS && cat SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.gz dist/SHA256SUMS --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
