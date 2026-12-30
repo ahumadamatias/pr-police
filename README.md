@@ -80,7 +80,7 @@ pipelines:
             depth: full
           script:
             - git fetch origin "+refs/heads/$BITBUCKET_PR_DESTINATION_BRANCH:refs/remotes/origin/$BITBUCKET_PR_DESTINATION_BRANCH"
-            - curl -fsSL https://raw.githubusercontent.com/ahumadamatias/pr-police/v0.1.0/install.sh | PR_POLICE_VERSION=v0.1.0 sh
+            - curl -fsSL https://raw.githubusercontent.com/ahumadamatias/pr-police/v0.1.1/install.sh | PR_POLICE_VERSION=v0.1.1 sh
             - ~/.local/bin/pr-police check --comentar --json resultado.json || true
           artifacts:
             - resultado.json
