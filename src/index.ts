@@ -8,7 +8,7 @@ import { MODELO, type OpcionesIA } from "./ai.js";
 import { clasificar } from "./clasificar.js";
 import { evaluar, leerCasos, resumir } from "./eval.js";
 import { Repo } from "./git.js";
-import { comentar, comoTexto, leerPR, type Bitbucket } from "./report.js";
+import { analizarYComentar, comoTexto, type Bitbucket } from "./report.js";
 import { ErrorDeUso } from "./tipos.js";
 
 /** La completa build.ts; sin compilar no hay versión. */
@@ -67,12 +67,12 @@ async function main(): Promise<number> {
   if (comando === "update") return actualizar(archivo);
 
   const repo = abrir(v.repo);
-  const ia = v["sin-ia"] ? null : opcionesIA(v.modelo);
+  const leerIA = () => (v["sin-ia"] ? null : opcionesIA(v.modelo));
   const reglas = v.reglas === undefined ? undefined : readFileSync(v.reglas, "utf8");
 
   if (comando === "eval") {
     if (!archivo || reglas === undefined) throw new ErrorDeUso("Uso: pr-police eval <casos.yml> --reglas <risk-paths.yml>");
-    const evaluados = await evaluar(repo, leerCasos(readFileSync(archivo, "utf8")), reglas, ia);
+    const evaluados = await evaluar(repo, leerCasos(readFileSync(archivo, "utf8")), reglas, leerIA());
     if (v.json) writeFileSync(v.json, JSON.stringify(evaluados, null, 2) + "\n");
     const { texto, escapados } = resumir(evaluados);
     console.log(texto);
@@ -84,15 +84,16 @@ async function main(): Promise<number> {
   if (v.comentar && reglas !== undefined) throw new ErrorDeUso("--reglas es solo para probar: no se puede usar con --comentar.");
 
   const destino = v.comentar ? bitbucket() : null;
-  const pr = destino ? await leerPR(destino) : {};
-  const resultado = await clasificar(repo, { base: v.base ?? ramaBase(repo), head: v.head, reglas, ia, ...pr });
+  // Todo lo que puede fallar va acá adentro, para que con --comentar el error también llegue al PR.
+  const analizar = async (pr: { titulo?: string; descripcion?: string }) =>
+    clasificar(repo, { base: v.base ?? ramaBase(repo), head: v.head, reglas, ia: leerIA(), ...pr });
+  const resultado = destino ? await analizarYComentar(destino, repo.commit(v.head), analizar) : await analizar({});
 
   if (v.json) writeFileSync(v.json, JSON.stringify(resultado, null, 2) + "\n");
   console.log(comoTexto(resultado));
   if (!destino && v.head === "HEAD" && repo.texto(["status", "--porcelain"]).trim() !== "") {
     console.log("  ⚠ Hay cambios sin commitear: no se analizaron.");
   }
-  if (destino) await comentar(destino, resultado);
   return 0;
 }
 

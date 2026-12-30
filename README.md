@@ -68,7 +68,7 @@ pr-police eval casos.yml --reglas risk-paths.yml --repo ../mi-proyecto
 
 ## Bitbucket Pipelines
 
-Solo comenta: no bloquea el merge. Necesita dos variables seguras: `OPENROUTER_API_KEY` y `PR_POLICE_BITBUCKET_TOKEN` (token de acceso del repo con permiso de escritura en PRs).
+Solo comenta: no bloquea el merge. El resultado vale para el commit que dice el comentario: si no es el último del PR, el pipeline no llegó a correr. Necesita dos variables seguras: `OPENROUTER_API_KEY` y `PR_POLICE_BITBUCKET_TOKEN` (token de acceso del repo con permiso de escritura en PRs).
 
 ```yaml
 pipelines:
