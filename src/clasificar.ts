@@ -48,10 +48,17 @@ export async function clasificar(repo: Repo, opciones: Opciones): Promise<Result
   // 1. ¿Toca archivos críticos?
   let reglas = new Reglas([]);
   try {
-    const texto = opciones.reglas ?? repo.leer(repo.commit(opciones.base), ARCHIVO_REGLAS);
+    const base = repo.commit(opciones.base);
+    const texto = opciones.reglas ?? repo.leer(base, ARCHIVO_REGLAS);
     if (texto === null) throw new ErrorDeUso(`No hay ${ARCHIVO_REGLAS} en ${opciones.base}`);
     reglas = Reglas.leer(texto);
-    for (const ruta of reglas.sinUso(repo.archivos(diff.hasta))) avisos.push(`La regla "${ruta}" no coincide con ningún archivo.`);
+    // Con la base también, para que borrar el último archivo de una ruta no parezca un error de tipeo.
+    for (const ruta of reglas.sinUso([...repo.archivos(base), ...repo.archivos(diff.hasta)])) {
+      const texto = `La regla "${ruta}" no coincide con ningún archivo: puede no estar protegiendo nada`;
+      // Las reglas de prueba se corren sobre commits viejos: si subieran el nivel, eval taparía PRs que se escaparon.
+      if (opciones.reglas === undefined) motivos.push({ nivel: "MEDIO", origen: "reglas", texto });
+      else avisos.push(texto);
+    }
   } catch (error) {
     if (!(error instanceof ErrorDeUso)) throw error;
     motivos.push({ nivel: "MEDIO", origen: "reglas", texto: error.message });

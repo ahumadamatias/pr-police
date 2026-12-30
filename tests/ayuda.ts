@@ -34,7 +34,8 @@ export function repoCon(base: Archivos, cambio: Archivos) {
     git("add", "-A");
   };
   git("init", "-q", "-b", "main");
-  escribir({ "risk-paths.yml": REGLAS, ...base });
+  // Un archivo por regla, para que todas coincidan con algo.
+  escribir({ "risk-paths.yml": REGLAS, "app/Pagos/.gitkeep": "", "web/src/app/pagos/.gitkeep": "", ...base });
   git("commit", "-qm", "base");
   git("checkout", "-qb", "pr");
   escribir(cambio);

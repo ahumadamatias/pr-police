@@ -12,7 +12,7 @@ Responde una pregunta: **¿este PR se puede mergear sin que lo revise una person
 2. ¿Un archivo crítico usa de forma directa lo que cambió? → mínimo MEDIO.
 3. La IA contesta las preguntas de `prompt.md`. Solo puede subir el nivel.
 
-Ante cualquier duda (falla la IA, faltan las reglas, hay un binario, el diff es enorme) pide revisión.
+Ante cualquier duda (falla la IA, faltan las reglas o alguna no coincide con ningún archivo, hay un binario, el diff es enorme) pide revisión.
 
 ## Instalar
 
