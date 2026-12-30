@@ -53,6 +53,15 @@ describe("cuándo se puede mergear sin revisión", () => {
     expect(r.pedidos).toHaveLength(1);
   });
 
+  it.each([
+    ["sin cambios", "A=1\nB=2\nCLAVE=supersecreta\n"],
+    ["con el contenido cambiado", "otra=1\ncosa=2\ndistinta=3\nmas=4\nCLAVE: supersecreta\n"],
+  ])("no manda a la IA un secreto que cambió de archivo %s", async (_, nuevo) => {
+    const r = await correr({ ".env.production": "A=1\nB=2\nCLAVE=supersecreta\n" }, { ".env.production": null, "config/prod.txt": nuevo });
+    expect(JSON.stringify(r.pedidos)).not.toContain("supersecreta");
+    expect(r).toMatchObject({ nivel: "MEDIO", sinRevision: false });
+  });
+
   it("no se puede esconder un cambio marcándolo como binario", async () => {
     const r = await correr({ "a.php": "<?php\n" }, { "a.php": "<?php evil();\n", ".gitattributes": "*.php -diff\n" });
     expect(r.nivel).toBe("MEDIO");

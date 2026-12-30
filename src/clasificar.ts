@@ -72,7 +72,8 @@ export async function clasificar(repo: Repo, opciones: Opciones): Promise<Result
   }
 
   // Lo que la IA no va a poder ver lo mira una persona.
-  const secretos = tocadas.filter((ruta) => CON_SECRETOS.test(ruta) && !ENV_DE_EJEMPLO.test(ruta));
+  const esSecreto = (ruta: string) => CON_SECRETOS.test(ruta) && !ENV_DE_EJEMPLO.test(ruta);
+  const secretos = tocadas.filter(esSecreto);
   for (const ruta of secretos) {
     motivos.push({ nivel: "MEDIO", origen: "seguridad", texto: `${ruta} puede tener secretos: no se le mandó a la IA` });
   }
@@ -85,6 +86,11 @@ export async function clasificar(repo: Repo, opciones: Opciones): Promise<Result
   // 3. La IA revisa el cambio. Solo agrega motivos, así que nunca puede bajar el nivel.
   if (!opciones.ia) {
     motivos.push({ nivel: "MEDIO", origen: "ia", texto: "No se consultó a la IA" });
+    return terminar();
+  }
+  // Lo que había en un archivo con secretos puede estar ahora en cualquier otro: no alcanza con excluirlo.
+  if (diff.cambios.some((c) => (c.tipo === "borrado" || c.tipo === "movido") && rutasTocadas([c]).some(esSecreto))) {
+    motivos.push({ nivel: "MEDIO", origen: "seguridad", texto: "Se borró o movió un archivo con secretos: no se consultó a la IA" });
     return terminar();
   }
   const texto = textoDelDiff(repo, diff, secretos);
