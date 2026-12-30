@@ -1,6 +1,6 @@
 {
   "name": "pr-police",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Dice si un PR se puede mergear sin que lo revise una persona",
   "type": "module",
